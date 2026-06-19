@@ -1,0 +1,68 @@
+name: Build Android APK
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download Game Code Directly
+      run: |
+        mkdir www
+        curl -s https://pastebin.com/raw/d8vPZBy5 -o www/index.html
+        
+        cat << 'EOF' > package.json
+        {
+          "name": "zyrus-strategy-hub",
+          "version": "1.0.0",
+          "dependencies": {
+            "@capacitor/android": "^6.0.0",
+            "@capacitor/cli": "^6.0.0",
+            "@capacitor/core": "^6.0.0"
+          }
+        }
+        EOF
+
+        cat << 'EOF' > capacitor.config.json
+        {
+          "appId": "com.zyrus.strategyhub",
+          "appName": "zyru's apk",
+          "webDir": "www",
+          "bundledWebRuntime": false
+        }
+        EOF
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '21'
+
+    - name: Install Dependencies
+      run: npm install
+
+    - name: Add Android Platform
+      run: npx cap add android
+
+    - name: Sync Capacitor
+      run: npx cap sync android
+
+    - name: Build APK Natively
+      run: |
+        cd android
+        chmod +x gradlew
+        ./gradlew assembleDebug
+
+    - name: Upload Finished APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: zyrus-apk
+        path: android/app/build/outputs/apk/debug/app-debug.apk

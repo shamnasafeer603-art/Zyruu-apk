@@ -9,31 +9,185 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Download Game Code Directly
+    - name: Inject Full Multiplayer Strategy Hub Code
       run: |
         mkdir www
         
-        # Creating a beautiful standalone Strategy Games Hub file automatically
         cat << 'EOF' > www/index.html
         <!DOCTYPE html>
         <html lang="en">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Zyru's Strategy Hub</title>
+            <title>Multiplayer Strategy Hub</title>
+            <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+            <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+            <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
             <style>
                 body { margin:0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); color:#fff; text-align:center; padding:10px; }
-                h1 { text-shadow: 0 0 10px #00ffcc; font-size: 26px; margin-top:20px; }
-                .game-box { max-width:400px; margin: 30px auto; background:#16213e; border-radius:12px; padding:20px; box-shadow:0 0 20px rgba(0,255,204,0.3); }
-                p { font-size: 16px; color: #00ffcc; line-height: 1.5; }
+                h1 { text-shadow: 0 0 10px #00ffcc; font-size: 22px; }
+                .tabs { display:flex; justify-content:center; gap:8px; margin:15px 0; flex-wrap:wrap; }
+                .tab { padding:10px 15px; background:#1a1a2e; border:none; color:#fff; cursor:pointer; border-radius:8px; font-weight:bold; }
+                .tab.active { background:#00ffcc; color:#000; }
+                .game-container { max-width:100%; width: 440px; margin:0 auto; background:#16213e; border-radius:12px; padding:15px; box-shadow:0 0 20px rgba(0,255,204,0.3); box-sizing: border-box; }
+                button { margin:8px; padding:10px 15px; background:#00ffcc; color:#000; border:none; border-radius:6px; cursor:pointer; font-weight:bold; }
+                input { padding:10px; margin:8px; width:180px; background:#1a1a2e; color:#fff; border:1px solid #00ffcc; border-radius:6px; text-align:center; }
+                .status { margin:10px 0; font-size:16px; min-height:24px; color: #00ffcc; }
+                #chessboard { width: 100%; max-width: 340px; margin: 10px auto; }
+                .ttt-grid { display:grid; grid-template-columns:repeat(3,85px); gap:8px; margin:15px auto; width:fit-content; }
+                .ttt-cell { width:85px; height:85px; background:#1a1a2e; border:2px solid #00ffcc; border-radius:8px; font-size:32px; font-weight:bold; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+                .cf-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin:15px auto; background:#0f0c29; padding:10px; border-radius:8px; max-width: 340px; }
+                .cf-cell { aspect-ratio: 1; background:#fff; border-radius:50%; cursor:pointer; }
             </style>
         </head>
         <body>
-            <h1>♟️ Zyru's Strategy Hub</h1>
-            <div class="game-box">
-                <p><strong>App Compiled Successfully!</strong></p>
-                <p>Your Multi-Game Strategy Hub framework is fully packed into this Android package wrapper.</p>
+            <h1>♟️ Strategy Games Hub</h1>
+            <div class="tabs">
+                <button class="tab active" onclick="showGame(0)">Tic-Tac-Toe</button>
+                <button class="tab" onclick="showGame(1)">Connect Four</button>
+                <button class="tab" onclick="showGame(2)">Chess</button>
             </div>
+
+            <div id="game0" class="game-container">
+                <input type="text" id="tttRoomId" placeholder="Room ID">
+                <button onclick="initGame('ttt')">Connect</button>
+                <div class="status" id="tttStatus">Enter a room ID to match up online!</div>
+                <div class="ttt-grid">
+                    <div class="ttt-cell" onclick="handleTttClick(0)" id="ttt0"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(1)" id="ttt1"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(2)" id="ttt2"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(3)" id="ttt3"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(4)" id="ttt4"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(5)" id="ttt5"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(6)" id="ttt6"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(7)" id="ttt7"></div>
+                    <div class="ttt-cell" onclick="handleTttClick(8)" id="ttt8"></div>
+                </div>
+            </div>
+
+            <div id="game1" class="game-container" style="display:none;">
+                <input type="text" id="cfRoomId" placeholder="Room ID">
+                <button onclick="initGame('cf')">Connect</button>
+                <div class="status" id="cfStatus">Enter a room ID to match up online!</div>
+                <div id="connectFourBoard" class="cf-grid"></div>
+            </div>
+
+            <div id="game2" class="game-container" style="display:none;">
+                <input type="text" id="chessRoomId" placeholder="Room ID">
+                <button onclick="initGame('chess')">Connect</button>
+                <div class="status" id="chessStatus">Enter a room ID to match up online!</div>
+                <div id="chessboard"></div>
+            </div>
+
+            <script>
+                // Your configuration setup
+                const firebaseConfig = {
+                    apiKey: "YOUR_API_KEY",
+                    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+                    databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+                    projectId: "YOUR_PROJECT_ID",
+                    storageBucket: "YOUR_PROJECT_ID.appspot.com",
+                    messagingSenderId: "YOUR_SENDER_ID",
+                    appId: "YOUR_APP_ID"
+                };
+                
+                let database;
+                try {
+                    firebase.initializeApp(firebaseConfig);
+                    database = firebase.database();
+                } catch(e) { console.error("Firebase setup needed."); }
+
+                let currentRoom = null, myRole = null, currentTurn = 'P1', activeGame = '';
+                let tttBoard = Array(9).fill(""), cfBoard = Array(6).fill().map(() => Array(7).fill(""));
+                let chessGame = new Chess(), boardUI = null;
+
+                function showGame(n) {
+                    document.querySelectorAll('.game-container').forEach((el,i) => el.style.display = i===n ? 'block' : 'none');
+                    document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i===n));
+                }
+
+                function initGame(type) {
+                    if(!database) return alert("Firebase not configured!");
+                    activeGame = type;
+                    const rId = document.getElementById(type + 'RoomId').value.trim();
+                    if(!rId) return alert("Enter Room ID!");
+                    
+                    currentRoom = rId;
+                    const ref = database.ref('rooms/' + type + '/' + rId);
+                    ref.once('value', snap => {
+                        if(!snap.val()) {
+                            myRole = 'P1';
+                            let start = type==='ttt' ? {board:tttBoard, turn:'P1', p1:true} : (type==='cf' ? {board:cfBoard, turn:'P1', p1:true} : {fen:'start', turn:'P1', p1:true});
+                            ref.set(start);
+                            document.getElementById(type+'Status').textContent = "Waiting for Player 2...";
+                        } else {
+                            myRole = 'P2';
+                            ref.update({p2:true});
+                        }
+                    });
+
+                    ref.on('value', snap => {
+                        const d = snap.val(); if(!d) return;
+                        currentTurn = d.turn;
+                        if(type==='ttt') {
+                            tttBoard = d.board || Array(9).fill("");
+                            for(let i=0;i<9;i++) document.getElementById('ttt'+i).textContent = tttBoard[i];
+                            document.getElementById('tttStatus').textContent = !d.p2 ? "Waiting..." : (currentTurn===myRole ? "Your Turn!" : "Opponent's Turn...");
+                        }
+                        if(type==='cf') {
+                            cfBoard = d.board || Array(6).fill().map(() => Array(7).fill(""));
+                            renderCfDOM();
+                            document.getElementById('cfStatus').textContent = !d.p2 ? "Waiting..." : (currentTurn===myRole ? "Your Turn!" : "Opponent's Turn...");
+                        }
+                        if(type==='chess') {
+                            chessGame.load(d.fen);
+                            if(!boardUI) {
+                                boardUI = Chessboard('chessboard', {
+                                    draggable: true, position: d.fen, orientation: myRole==='P2'?'black':'white',
+                                    onDrop: (s, t) => {
+                                        if(currentTurn !== myRole) return 'snapback';
+                                        let m = chessGame.move({from:s, to:t, promotion:'q'});
+                                        if(!m) return 'snapback';
+                                        ref.update({fen:chessGame.fen(), turn:myRole==='P1'?'P2':'P1'});
+                                    }
+                                });
+                            } else { boardUI.position(d.fen); }
+                            document.getElementById('chessStatus').textContent = !d.p2 ? "Waiting..." : (currentTurn===myRole ? "Your Move!" : "Opponent's Move...");
+                        }
+                    });
+                }
+
+                function handleTttClick(i) {
+                    if(!currentRoom || currentTurn!==myRole || tttBoard[i]!=="") return;
+                    tttBoard[i] = myRole==='P1'?'X':'O';
+                    database.ref('rooms/ttt/'+currentRoom).update({board:tttBoard, turn:myRole==='P1'?'P2':'P1'});
+                }
+
+                function renderCfDOM() {
+                    const g = document.getElementById('connectFourBoard'); g.innerHTML = '';
+                    for(let r=0;r<6;r++) {
+                        for(let c=0;c<7;c++) {
+                            const cell = document.createElement('div'); cell.className='cf-cell';
+                            let val = cfBoard[r][c]; cell.style.background = val==='P1'?'#ff3366':(val==='P2'?'#ffcc00':'#fff');
+                            cell.onclick = () => {
+                                if(!currentRoom || currentTurn!==myRole) return;
+                                for(let row=5;row>=0;row--) {
+                                    if(cfBoard[row][c]==="") {
+                                        cfBoard[row][c] = myRole;
+                                        database.ref('rooms/cf/'+currentRoom).update({board:cfBoard, turn:myRole==='P1'?'P2':'P1'});
+                                        break;
+                                    }
+                                }
+                            };
+                            g.appendChild(cell);
+                        }
+                    }
+                }
+                renderCfDOM();
+            </script>
         </body>
         </html>
         EOF
